@@ -1,0 +1,18 @@
+<resources>
+    <string name="app_name">UstaTop</string>
+    <string name="app_tagline">Chekka hududlarda ham oflayn ishlaydigan ustaxona va usta platformasi</string>
+    <string name="status_online_synced">Onlayn · Sinxronlangan</string>
+    <string name="status_offline_cache">Oflayn rejim · Kesh faol</string>
+    <string name="nav_map">Xarita</string>
+    <string name="nav_workshops">Ustaxonalar</string>
+    <string name="nav_chat">Chat</string>
+    <string name="nav_complaints">Shikoyat</string>
+    <string name="nav_profile">Profil</string>
+    <string name="auth_google_button">Google orqali kirish</string>
+    <string name="auth_phone_hint">+998 90 123 45 67</string>
+    <string name="action_find_nearest">Eng yaqinini topish</string>
+    <string name="action_sync_now">Sinxronlash</string>
+    <string name="action_add_workshop">Ustaxona qo\'shish</string>
+    <string name="action_sign_contract">Qat\'iy shartnoma imzolash</string>
+    <string name="encryption_badge">AES-256-GCM shifrlangan</string>
+</resources>

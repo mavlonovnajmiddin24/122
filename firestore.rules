@@ -1,0 +1,325 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HARDENED PRIMITIVES ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    // --- ENTITY VALIDATION BLUEPRINTS ---
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        (!('email' in data) || data.email == null || (data.email is string && data.email.size() <= 150)) &&
+        (!('encryptedPhone' in data) || data.encryptedPhone == null || (data.encryptedPhone is string && data.encryptedPhone.size() <= 400)) &&
+        (!('phoneMasked' in data) || data.phoneMasked == null || (data.phoneMasked is string && data.phoneMasked.size() <= 40)) &&
+        data.role in ['driver', 'workshop_owner'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidVehicle(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.make is string && data.make.size() >= 1 && data.make.size() <= 60 &&
+        data.model is string && data.model.size() >= 1 && data.model.size() <= 60 &&
+        data.year is int && data.year >= 1950 && data.year <= 2035 &&
+        data.fuelType is string && data.fuelType.size() >= 1 && data.fuelType.size() <= 30 &&
+        data.color is string && data.color.size() >= 1 && data.color.size() <= 40 &&
+        data.encryptedPlate is string && data.encryptedPlate.size() >= 1 && data.encryptedPlate.size() <= 400 &&
+        data.encryptedVin is string && data.encryptedVin.size() <= 400 &&
+        data.encryptedNote is string && data.encryptedNote.size() <= 600 &&
+        data.encryptionAlgo == 'AES-256-GCM' &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContract(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.contractCode is string && data.contractCode.size() >= 4 && data.contractCode.size() <= 40 &&
+        data.workshopId is string && isValidId(data.workshopId) &&
+        data.workshopCode is string && data.workshopCode.size() >= 4 && data.workshopCode.size() <= 40 &&
+        data.workshopName is string && data.workshopName.size() >= 1 && data.workshopName.size() <= 120 &&
+        data.mechanicName is string && data.mechanicName.size() >= 1 && data.mechanicName.size() <= 100 &&
+        data.vehicleSummary is string && data.vehicleSummary.size() >= 1 && data.vehicleSummary.size() <= 120 &&
+        data.issueSummary is string && data.issueSummary.size() >= 3 && data.issueSummary.size() <= 500 &&
+        data.agreedFeeUzs is int && data.agreedFeeUzs >= 0 && data.agreedFeeUzs <= 100000000 &&
+        data.workshopObligationAccepted == true &&
+        data.userObligationAccepted == true &&
+        data.signatureHash is string && data.signatureHash.size() >= 16 && data.signatureHash.size() <= 128 &&
+        data.status in ['SIGNED', 'EN_ROUTE', 'COMPLETED', 'DISPUTED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidServiceHistory(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.contractCode is string && data.contractCode.size() >= 4 && data.contractCode.size() <= 40 &&
+        data.workshopId is string && isValidId(data.workshopId) &&
+        data.workshopCode is string && data.workshopCode.size() >= 4 && data.workshopCode.size() <= 40 &&
+        data.workshopName is string && data.workshopName.size() >= 1 && data.workshopName.size() <= 120 &&
+        data.serviceType is string && data.serviceType.size() >= 1 && data.serviceType.size() <= 100 &&
+        data.vehicleSummary is string && data.vehicleSummary.size() >= 1 && data.vehicleSummary.size() <= 120 &&
+        data.totalFeeUzs is int && data.totalFeeUzs >= 0 && data.totalFeeUzs <= 100000000 &&
+        data.status in ['SIGNED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'] &&
+        data.ratingGiven is int && data.ratingGiven >= 0 && data.ratingGiven <= 5 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidComplaint(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.categoryIndex is int && data.categoryIndex >= 1 && data.categoryIndex <= 5 &&
+        data.categoryCode in ['CONTRACT_BREACH', 'OVERCHARGING', 'POOR_QUALITY', 'FAKE_LOCATION', 'SAFETY_RUDE'] &&
+        data.workshopCode is string && data.workshopCode.size() <= 40 &&
+        data.workshopName is string && data.workshopName.size() <= 120 &&
+        data.contractCode is string && data.contractCode.size() <= 40 &&
+        data.urgency in ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'] &&
+        data.details is string && data.details.size() >= 5 && data.details.size() <= 1000 &&
+        data.status in ['SUBMITTED', 'REVIEWING', 'RESOLVED'] &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId && data.userId == request.auth.uid &&
+        data.workshopId is string && isValidId(data.workshopId) &&
+        data.workshopName is string && data.workshopName.size() >= 1 && data.workshopName.size() <= 120 &&
+        data.senderRole in ['USER', 'WORKSHOP_DISPATCH'] &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 100 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 1000 &&
+        data.attachedCoords is string && data.attachedCoords.size() <= 80 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidWorkshop(data) {
+      return data.workshopCode is string && data.workshopCode.size() >= 4 && data.workshopCode.size() <= 40 &&
+        data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+        data.region is string && data.region.size() >= 2 && data.region.size() <= 80 &&
+        data.address is string && data.address.size() >= 3 && data.address.size() <= 200 &&
+        data.phone is string && data.phone.size() >= 5 && data.phone.size() <= 30 &&
+        data.latitude is number && data.latitude >= -90 && data.latitude <= 90 &&
+        data.longitude is number && data.longitude >= -180 && data.longitude <= 180 &&
+        data.services is list && data.services.size() <= 15 && (data.services.size() == 0 || data.services[0] is string) &&
+        data.mechanics is list && data.mechanics.size() <= 25 && (data.mechanics.size() == 0 || data.mechanics[0] is string) &&
+        data.description is string && data.description.size() <= 600 &&
+        data.available24h is bool &&
+        data.verifiedDoc is bool &&
+        data.docNumber is string && data.docNumber.size() >= 3 && data.docNumber.size() <= 80 &&
+        data.docAuthority is string && data.docAuthority.size() >= 2 && data.docAuthority.size() <= 120 &&
+        data.docHash is string && data.docHash.size() >= 8 && data.docHash.size() <= 128 &&
+        data.averageRating is number && data.averageRating >= 0 && data.averageRating <= 5 &&
+        data.ratingSum is int && data.ratingSum >= 0 && data.ratingSum <= 10000000 &&
+        data.reviewCount is int && data.reviewCount >= 0 && data.reviewCount <= 2000000 &&
+        data.published is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidReview(data, workshopId) {
+      return data.workshopId is string && data.workshopId == workshopId &&
+        data.userId is string && data.userId == request.auth.uid && data.userId.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 1 && data.authorName.size() <= 100 &&
+        data.rating is int && data.rating >= 1 && data.rating <= 5 &&
+        data.comment is string && data.comment.size() >= 2 && data.comment.size() <= 600 &&
+        data.published == true &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    // --- USER PROFILE & PRIVATE SUBCOLLECTIONS ---
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) && isValidId(userId) &&
+        incoming().keys().hasAll(['userId', 'displayName', 'role', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'displayName', 'email', 'encryptedPhone', 'phoneMasked', 'role', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) && isValidId(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'encryptedPhone', 'phoneMasked', 'role', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /vehicles/{vehicleId} {
+        allow get: if isOwner(userId) && isValidId(vehicleId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(vehicleId) &&
+          incoming().keys().hasAll(['userId', 'make', 'model', 'year', 'fuelType', 'color', 'encryptedPlate', 'encryptedVin', 'encryptedNote', 'encryptionAlgo', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'make', 'model', 'year', 'fuelType', 'color', 'encryptedPlate', 'encryptedVin', 'encryptedNote', 'encryptionAlgo', 'createdAt', 'updatedAt']) &&
+          isValidVehicle(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(vehicleId) &&
+          isValidVehicle(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['make', 'model', 'year', 'fuelType', 'color', 'encryptedPlate', 'encryptedVin', 'encryptedNote', 'encryptionAlgo', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(vehicleId);
+      }
+
+      match /contracts/{contractId} {
+        allow get: if isOwner(userId) && isValidId(contractId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(contractId) &&
+          incoming().keys().hasAll(['userId', 'contractCode', 'workshopId', 'workshopCode', 'workshopName', 'mechanicName', 'vehicleSummary', 'issueSummary', 'agreedFeeUzs', 'workshopObligationAccepted', 'userObligationAccepted', 'signatureHash', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'contractCode', 'workshopId', 'workshopCode', 'workshopName', 'mechanicName', 'vehicleSummary', 'issueSummary', 'agreedFeeUzs', 'workshopObligationAccepted', 'userObligationAccepted', 'signatureHash', 'status', 'createdAt', 'updatedAt']) &&
+          isValidContract(incoming(), userId);
+
+        // Terminal State Locking: COMPLETED contracts cannot be altered
+        allow update: if isOwner(userId) && isValidId(contractId) &&
+          isValidContract(incoming(), userId) &&
+          existing().status != 'COMPLETED' &&
+          incoming().userId == existing().userId &&
+          incoming().contractCode == existing().contractCode &&
+          incoming().signatureHash == existing().signatureHash &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /service_history/{recordId} {
+        allow get: if isOwner(userId) && isValidId(recordId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(recordId) &&
+          incoming().keys().hasAll(['userId', 'contractCode', 'workshopId', 'workshopCode', 'workshopName', 'serviceType', 'vehicleSummary', 'totalFeeUzs', 'status', 'ratingGiven', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'contractCode', 'workshopId', 'workshopCode', 'workshopName', 'serviceType', 'vehicleSummary', 'totalFeeUzs', 'status', 'ratingGiven', 'createdAt', 'updatedAt']) &&
+          isValidServiceHistory(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(recordId) &&
+          isValidServiceHistory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().contractCode == existing().contractCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'ratingGiven', 'updatedAt']);
+
+        allow delete: if false;
+      }
+
+      match /complaints/{complaintId} {
+        allow get: if isOwner(userId) && isValidId(complaintId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(complaintId) &&
+          incoming().keys().hasAll(['userId', 'categoryIndex', 'categoryCode', 'workshopCode', 'workshopName', 'contractCode', 'urgency', 'details', 'status', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'categoryIndex', 'categoryCode', 'workshopCode', 'workshopName', 'contractCode', 'urgency', 'details', 'status', 'createdAt', 'updatedAt']) &&
+          isValidComplaint(incoming(), userId);
+
+        allow update: if isOwner(userId) && isValidId(complaintId) &&
+          isValidComplaint(incoming(), userId) &&
+          existing().status != 'RESOLVED' &&
+          incoming().userId == existing().userId &&
+          incoming().categoryIndex == existing().categoryIndex &&
+          incoming().categoryCode == existing().categoryCode &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['details', 'urgency', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(complaintId);
+      }
+
+      match /chat_messages/{messageId} {
+        allow get: if isOwner(userId) && isValidId(messageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) && isValidId(messageId) &&
+          incoming().keys().hasAll(['userId', 'workshopId', 'workshopName', 'senderRole', 'senderName', 'text', 'attachedCoords', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'workshopId', 'workshopName', 'senderRole', 'senderName', 'text', 'attachedCoords', 'createdAt']) &&
+          isValidChatMessage(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(messageId);
+      }
+    }
+
+    // --- VERIFIED WORKSHOPS DIRECTORY & REVIEWS ---
+
+    match /workshops/{workshopId} {
+      allow get: if isSignedIn() && isValidId(workshopId) &&
+        (existing().published == true || existing().ownerId == request.auth.uid);
+
+      allow list: if isSignedIn() &&
+        (resource.data.published == true || resource.data.ownerId == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(workshopId) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().keys().hasAll(['workshopCode', 'ownerId', 'name', 'region', 'address', 'phone', 'latitude', 'longitude', 'services', 'mechanics', 'description', 'available24h', 'verifiedDoc', 'docNumber', 'docAuthority', 'docHash', 'averageRating', 'ratingSum', 'reviewCount', 'published', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['workshopCode', 'ownerId', 'name', 'region', 'address', 'phone', 'latitude', 'longitude', 'services', 'mechanics', 'description', 'available24h', 'verifiedDoc', 'docNumber', 'docAuthority', 'docHash', 'averageRating', 'ratingSum', 'reviewCount', 'published', 'createdAt', 'updatedAt']) &&
+        isValidWorkshop(incoming());
+
+      allow update: if isSignedIn() && isValidId(workshopId) &&
+        isValidWorkshop(incoming()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().workshopCode == existing().workshopCode &&
+        incoming().createdAt == existing().createdAt && (
+          // Action 1: Owner updates workshop info, mechanics, services, or documents
+          (existing().ownerId == request.auth.uid &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'region', 'address', 'phone', 'latitude', 'longitude', 'services', 'mechanics', 'description', 'available24h', 'verifiedDoc', 'docNumber', 'docAuthority', 'docHash', 'published', 'updatedAt'])) ||
+          // Action 2: Reviewer updates aggregate rating fields on a published workshop
+          (existing().published == true &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['averageRating', 'ratingSum', 'reviewCount', 'updatedAt']))
+        );
+
+      allow delete: if isSignedIn() && isValidId(workshopId) && existing().ownerId == request.auth.uid;
+
+      match /reviews/{reviewId} {
+        allow get: if isSignedIn() && isValidId(workshopId) && isValidId(reviewId) &&
+          (existing().published == true || existing().userId == request.auth.uid);
+
+        allow list: if isSignedIn() && resource.data.published == true;
+
+        allow create: if isSignedIn() && isValidId(workshopId) && isValidId(reviewId) &&
+          incoming().keys().hasAll(['workshopId', 'userId', 'authorName', 'rating', 'comment', 'published', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['workshopId', 'userId', 'authorName', 'rating', 'comment', 'published', 'createdAt', 'updatedAt']) &&
+          isValidReview(incoming(), workshopId) &&
+          exists(/databases/$(database)/documents/workshops/$(workshopId));
+
+        allow update: if isSignedIn() && isValidId(workshopId) && isValidId(reviewId) &&
+          isValidReview(incoming(), workshopId) &&
+          existing().userId == request.auth.uid &&
+          incoming().userId == existing().userId &&
+          incoming().workshopId == existing().workshopId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'comment', 'updatedAt']);
+
+        allow delete: if isSignedIn() && isValidId(workshopId) && isValidId(reviewId) &&
+          existing().userId == request.auth.uid;
+      }
+    }
+  }
+}

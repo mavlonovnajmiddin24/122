@@ -1,0 +1,6 @@
+{
+  "name": "UstaTop",
+  "description": "Oflayn ishlaydigan ustaxona va usta qidirish, xarita, qat'iy shartnoma, chat, reyting, shikoyat va shifrlangan garaj platformasi",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

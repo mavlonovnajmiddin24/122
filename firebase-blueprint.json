@@ -1,0 +1,198 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile with optional AES-256-GCM encrypted phone number.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching path parameter" },
+        "displayName": { "type": "string", "description": "Display name of the user" },
+        "email": { "type": "string", "description": "Google account email" },
+        "encryptedPhone": { "type": "string", "description": "AES-256-GCM encrypted phone number" },
+        "phoneMasked": { "type": "string", "description": "Masked phone number preview" },
+        "role": { "type": "string", "enum": ["driver", "workshop_owner"], "description": "User mode preference" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "EncryptedVehicle": {
+      "title": "EncryptedVehicle",
+      "description": "User vehicle record with AES-256-GCM encrypted plate, VIN, and technical notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "make": { "type": "string" },
+        "model": { "type": "string" },
+        "year": { "type": "integer" },
+        "fuelType": { "type": "string" },
+        "color": { "type": "string" },
+        "encryptedPlate": { "type": "string" },
+        "encryptedVin": { "type": "string" },
+        "encryptedNote": { "type": "string" },
+        "encryptionAlgo": { "type": "string", "enum": ["AES-256-GCM"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "make", "model", "year", "fuelType", "color", "encryptedPlate", "encryptedVin", "encryptedNote", "encryptionAlgo", "createdAt", "updatedAt"]
+    },
+    "ServiceContract": {
+      "title": "ServiceContract",
+      "description": "Strict two-party binding roadside dispatch contract between user and workshop.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "contractCode": { "type": "string" },
+        "workshopId": { "type": "string" },
+        "workshopCode": { "type": "string" },
+        "workshopName": { "type": "string" },
+        "mechanicName": { "type": "string" },
+        "vehicleSummary": { "type": "string" },
+        "issueSummary": { "type": "string" },
+        "agreedFeeUzs": { "type": "integer" },
+        "workshopObligationAccepted": { "type": "boolean" },
+        "userObligationAccepted": { "type": "boolean" },
+        "signatureHash": { "type": "string" },
+        "status": { "type": "string", "enum": ["SIGNED", "EN_ROUTE", "COMPLETED", "DISPUTED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "contractCode", "workshopId", "workshopCode", "workshopName", "mechanicName", "vehicleSummary", "issueSummary", "agreedFeeUzs", "workshopObligationAccepted", "userObligationAccepted", "signatureHash", "status", "createdAt", "updatedAt"]
+    },
+    "ServiceHistoryRecord": {
+      "title": "ServiceHistoryRecord",
+      "description": "User service history item linked to a binding contract.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "contractCode": { "type": "string" },
+        "workshopId": { "type": "string" },
+        "workshopCode": { "type": "string" },
+        "workshopName": { "type": "string" },
+        "serviceType": { "type": "string" },
+        "vehicleSummary": { "type": "string" },
+        "totalFeeUzs": { "type": "integer" },
+        "status": { "type": "string", "enum": ["SIGNED", "IN_PROGRESS", "COMPLETED", "CANCELLED"] },
+        "ratingGiven": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "contractCode", "workshopId", "workshopCode", "workshopName", "serviceType", "vehicleSummary", "totalFeeUzs", "status", "ratingGiven", "createdAt", "updatedAt"]
+    },
+    "ComplaintTicket": {
+      "title": "ComplaintTicket",
+      "description": "Quick complaint ticket submitted via one of the 5 structured complaint boxes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "categoryIndex": { "type": "integer" },
+        "categoryCode": { "type": "string", "enum": ["CONTRACT_BREACH", "OVERCHARGING", "POOR_QUALITY", "FAKE_LOCATION", "SAFETY_RUDE"] },
+        "workshopCode": { "type": "string" },
+        "workshopName": { "type": "string" },
+        "contractCode": { "type": "string" },
+        "urgency": { "type": "string", "enum": ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        "details": { "type": "string" },
+        "status": { "type": "string", "enum": ["SUBMITTED", "REVIEWING", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "categoryIndex", "categoryCode", "workshopCode", "workshopName", "contractCode", "urgency", "details", "status", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "User-scoped workshop emergency chat message with optional GPS coordinates.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "workshopId": { "type": "string" },
+        "workshopName": { "type": "string" },
+        "senderRole": { "type": "string", "enum": ["USER", "WORKSHOP_DISPATCH"] },
+        "senderName": { "type": "string" },
+        "text": { "type": "string" },
+        "attachedCoords": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["userId", "workshopId", "workshopName", "senderRole", "senderName", "text", "attachedCoords", "createdAt"]
+    },
+    "Workshop": {
+      "title": "Workshop",
+      "description": "Registered roadside workshop with verified document metadata, mechanics list, and unique workshopCode.",
+      "type": "object",
+      "properties": {
+        "workshopCode": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "name": { "type": "string" },
+        "region": { "type": "string" },
+        "address": { "type": "string" },
+        "phone": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "services": { "type": "array" },
+        "mechanics": { "type": "array" },
+        "description": { "type": "string" },
+        "available24h": { "type": "boolean" },
+        "verifiedDoc": { "type": "boolean" },
+        "docNumber": { "type": "string" },
+        "docAuthority": { "type": "string" },
+        "docHash": { "type": "string" },
+        "averageRating": { "type": "number" },
+        "ratingSum": { "type": "integer" },
+        "reviewCount": { "type": "integer" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["workshopCode", "ownerId", "name", "region", "address", "phone", "latitude", "longitude", "services", "mechanics", "description", "available24h", "verifiedDoc", "docNumber", "docAuthority", "docHash", "averageRating", "ratingSum", "reviewCount", "published", "createdAt", "updatedAt"]
+    },
+    "WorkshopReview": {
+      "title": "WorkshopReview",
+      "description": "User rating and review for a verified workshop.",
+      "type": "object",
+      "properties": {
+        "workshopId": { "type": "string" },
+        "userId": { "type": "string" },
+        "authorName": { "type": "string" },
+        "rating": { "type": "integer" },
+        "comment": { "type": "string" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "FieldValue.serverTimestamp()" }
+      },
+      "required": ["workshopId", "userId", "authorName", "rating", "comment", "published", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile with encrypted phone contact"
+    },
+    "/users/{userId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/EncryptedVehicle" },
+      "description": "User garage with AES-256-GCM encrypted vehicle fields"
+    },
+    "/users/{userId}/contracts/{contractId}": {
+      "schema": { "$ref": "#/entities/ServiceContract" },
+      "description": "Signed two-party binding roadside service contracts"
+    },
+    "/users/{userId}/service_history/{recordId}": {
+      "schema": { "$ref": "#/entities/ServiceHistoryRecord" },
+      "description": "Chronological service history for the authenticated user"
+    },
+    "/users/{userId}/complaints/{complaintId}": {
+      "schema": { "$ref": "#/entities/ComplaintTicket" },
+      "description": "Structured 5-box quick complaint tickets"
+    },
+    "/users/{userId}/chat_messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "User workshop communication chat log"
+    },
+    "/workshops/{workshopId}": {
+      "schema": { "$ref": "#/entities/Workshop" },
+      "description": "Directory of verified workshops and registered mechanics"
+    },
+    "/workshops/{workshopId}/reviews/{reviewId}": {
+      "schema": { "$ref": "#/entities/WorkshopReview" },
+      "description": "Verified workshop ratings and customer reviews"
+    }
+  }
+}
